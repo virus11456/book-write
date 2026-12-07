@@ -29,9 +29,9 @@
 #studio, .writing-room { height: 100%; }
 .writing-room {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas: "tools mat" "bar bar";
+  grid-template-areas: "mat" "bar";
 }
 .writing-mat {
   grid-area: mat;
@@ -53,31 +53,37 @@
 }
 .writing-mat.panning, .writing-mat.panning #ink { cursor: grab; touch-action: none; }
 .writing-mat.panning:active, .writing-mat.panning:active #ink { cursor: grabbing; }
-.toolRail {
-  grid-area: tools; display: flex; flex-direction: column; align-items: center;
-  overflow-y: auto; gap: 6px; width: calc(76px + env(safe-area-inset-left));
-  padding: 16px 8px 8px max(8px, env(safe-area-inset-left)); background: #20241f;
-  border-right: 1px solid #44483e;
-}
-.toolRail button {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none;
-  gap: 3px; min-width: 48px; min-height: 52px; border-radius: 7px; font-size: 12px; color: #d4d5c7;
-}
-.toolRail button[data-panel] .ico { color: #dfb59c; }
-.toolRail button .ico { width: 20px; height: 20px; }
-.toolRail button:enabled:hover, .barButton:hover { background-color: #353a32; }
-button:enabled:active { opacity: .8; }
-.railDivider { width: 28px; height: 1px; flex: none; margin: 7px auto; background: #4a4f43; }
 .studioBar {
-  grid-area: bar; display: flex; align-items: center; gap: 16px; min-width: 0;
-  min-height: 56px; padding: 5px max(16px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  border-top: 1px solid #4a4c41; background: #20231e;
+  grid-area: bar; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; min-width: 0; min-height: 56px; background: #232621; border-top: 1px solid #4a4c41;
+  padding: 4px max(12px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
+.toolRail, .inkControls, #quickColors { display: flex; align-items: center; }
+.studioBar button { touch-action: manipulation; }
+.toolRail button, .layoutToggle {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 44px; min-height: 44px; padding: 0 7px; border-radius: 6px; font-size: 13px; color: #e1e1d7;
+}
+.toolRail button:enabled:hover, .barButton:enabled:hover, .quickSwatch:hover { background-color: #363a32; }
+.quickSwatch { position: relative; width: 44px; height: 44px; border-radius: 6px; }
+.quickSwatch::before, .quickSwatch[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: 12px; border-radius: 50%; background: var(--c); border: 1px solid #949789;
+}
+.quickSwatch[aria-pressed="true"]::after { inset: 8px; border-color: #e1c4a7; background: transparent; }
+.quickWidth { position: relative; display: flex; align-items: center; width: clamp(78px,12vw,156px); min-height: 44px; margin: 0 8px; }
+.quickWidth span { position: absolute; top: 0; font-size: 11px; color: #d9d9cd; pointer-events: none; }
+.quickWidth output { font-variant-numeric: tabular-nums; margin-left: 3px; }
+.quickWidth input[type=range] { height: 44px; margin: 0; background-size: 100% 3px; background-repeat: no-repeat; background-position: center 65%; padding-top: 12px; }
+.inkControls .barButton { width: 44px; }
+.head-inner .sheetInfo { margin-left: auto; }
+.head-inner:has(.sheetInfo) .import { margin-left: 0; }
+body:not(.studio-view) .head-inner :is(.sheetInfo,.status) { display: none; }
+body:not(.studio-view) .head-inner .import { margin-left: auto; }
 .sheetInfo { min-width: 0; display: flex; align-items: center; gap: 10px; }
 .sheetInfo strong { font: 500 17px/1.4 var(--serif); letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheetInfo .smallTag { flex: none; }
-.studioBar .status { padding: 0; flex-shrink: 0; }
-.viewControls { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.head-inner .status { padding: 0; flex-shrink: 0; }
+.viewControls { display: flex; align-items: center; gap: 8px; flex: none; }
 .viewControls .save, .barButton, .zoomControl { min-height: 44px; }
 .barButton { min-width: 44px; border-radius: 6px; color: #d8d9cb; }
 .barButton[aria-pressed=true] { color: #f1c3a5; background: #493a30; box-shadow: inset 0 0 0 1px #b57e62; }
@@ -90,9 +96,9 @@ button:enabled:active { opacity: .8; }
 .studio-view.focus .writing-room { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "mat" "bar"; }
 .studio-view.focus main { padding-top: env(safe-area-inset-top); }
 #settingsSheet {
-  position: fixed; inset: 72px auto auto max(82px, calc(env(safe-area-inset-left) + 82px));
+  position: fixed; inset: auto 0 max(64px, env(safe-area-inset-bottom));
   width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 96px);
-  padding: 0; margin: 0; overflow-y: auto; border: 1px solid #5a5d50; border-radius: 12px; background: #232720;
+  padding: 0; margin: 0 auto; overflow-y: auto; border: 1px solid #5a5d50; border-radius: 12px; background: #232720;
   box-shadow: 0 10px 48px #080b0860;
 }
 #settingsSheet::backdrop { background: #10130e52; }
@@ -117,13 +123,6 @@ button:enabled:active { opacity: .8; }
 #settingsSheet .colorPicker::before { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: conic-gradient(#cb7776,#d4b77a,#90ac7e,#7896a7,#9986a6,#cb7776); }
 #settingsSheet .switch { position: relative; margin: 12px 4px; }
 #settingsSheet .switch::after { content: ""; position: absolute; inset: -13px -6px; }
-@media(max-width:720px), (orientation:portrait) {
-  .writing-room { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto auto; grid-template-areas: "mat" "tools" "bar"; }
-  .toolRail { flex-direction: row; justify-content: center; width: auto; gap: 8px; overflow-x: auto; padding: 3px 8px; border: 0; border-top: 1px solid #43483d; }
-  .toolRail button { flex-direction: row; gap: 7px; min-height: 44px; }
-  .railDivider { width: 1px; height: 22px; margin: 0 4px; }
-  #settingsSheet { inset: auto 0 max(8px,env(safe-area-inset-bottom)); margin: 0 auto; max-height: calc(100dvh - 20px); width: min(440px,calc(100vw - 16px)); }
-}
 @media(max-width:720px) {
   .studio-view .head-inner { flex-wrap: nowrap; height: 52px; padding-block: 0; padding-inline: 8px; gap: 8px; justify-content: space-between; }
   .studio-view .brand { gap: 4px; }
@@ -134,33 +133,53 @@ button:enabled:active { opacity: .8; }
   .studio-view nav button { font-size: 13px; padding: 0 4px; }
   .studio-view .import { min-width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent; }
   .studio-view .import span { display: none; }
-  .toolRail { gap: 4px; }
-  .toolRail button { flex-direction: column; gap: 0; min-width: 44px; font-size: 11px; }
-  .toolRail button .ico { width: 17px; height: 17px; }
-  .studioBar { gap: 4px; padding-inline: max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)); }
-  .studioBar .smallTag, .studioBar .status { display: none; }
-  .sheetInfo strong { font-size: 15px; }
-  .viewControls { gap: 3px; }
-  .viewControls .save { padding-inline: 9px; }
-  .viewControls .save .ico { display: none; }
-}
-@media(orientation:landscape) and (max-height:550px) {
-  .toolRail { gap: 2px; padding-block: 4px; width: 56px; }
-  .toolRail button { min-height: 44px; min-width: 44px; }
-  .toolRail button span { display: none; }
-  .railDivider { margin-block: 3px; }
-  #settingsSheet { inset: 4px auto auto 60px; max-height: calc(100dvh - 8px); }
-}
-.toolRail [data-panel=brushSettings] { position: relative; }
-.toolRail [data-panel=brushSettings]::after {
-  content: ""; position: absolute; top: 8px; left: calc(50% + 4px); width: 8px; height: 8px;
-  border: 1px solid #c8c7b8; border-radius: 50%; background: var(--ink-preview,#272820);
-  pointer-events: none;
-}
-@media(orientation:portrait) and (min-width:721px) {
-  .toolRail [data-panel=brushSettings]::after { top: 13px; left: 18px; }
-}
+ }
 #settingsSheet .fieldLabel, #settingsSheet .rangeTitle label, #settingsSheet .colorPicker { margin: 0; }
-@media (min-width:721px) and (orientation:landscape) {
-  .toolRail button[data-panel]:focus-visible { outline-offset: 0; }
+#clear { min-height: 44px; margin-top: 12px; }
+.writing-mat.whiteDesk { background: white; }
+.paper[data-stock=plain] { background-color: white; }
+.paper[data-paired=true] { aspect-ratio: 1 / 2; box-shadow: none; }
+.paper[data-paired=true] :is(.littleSeal,.inscription) { display: none; }
+.paper[data-paired=true] #model { inset: 3% 6% auto; width: 88%; height: 44%; }
+.paper[data-paired=true] .innerFrame {
+  inset: 0; opacity: 1; border: 1px solid var(--frame-color);
+  background: linear-gradient(var(--frame-color),var(--frame-color)) center / 100% 1px no-repeat;
+}
+.paper[data-paired=true] .guides { inset: 0; background: none; opacity: .4; }
+.paper[data-paired=true] .guides::before, .paper[data-paired=true] .guides::after {
+  content: ""; position: absolute; inset: 0 0 50%;
+  background: linear-gradient(var(--frame-color),var(--frame-color)) center / 50% 1px no-repeat,
+              linear-gradient(var(--frame-color),var(--frame-color)) center / 1px 50% no-repeat;
+}
+.paper[data-paired=true] .guides::after { inset: 50% 0 0; }
+@media(max-width:1050px) {
+  .head-inner .status, .sheetInfo .smallTag { display: none; }
+  .studio-view .head-inner { gap: 16px; }
+  .toolRail button { flex-direction: column; gap: 1px; font-size: 11px; }
+  .toolRail .ico { width: 17px; height: 17px; }
+  .viewControls { gap: 2px; }
+}
+@media(max-width:780px) {
+  .head-inner .sheetInfo { display: none; }
+  .studioBar { gap: 0; padding-inline: max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right)); }
+  .viewControls .save { min-width: 44px; padding-inline: 0; }
+  .viewControls .save span { display: none; }
+  .studio-view .head-inner { gap: 6px; }
+  .studio-view .head-inner .import { margin-left: auto; }
+}
+@media(max-width:715px) {
+  .studioBar { flex-wrap: wrap; justify-content: center; }
+  .inkControls { width: 100%; justify-content: center; border-bottom: 1px solid #3e4239; }
+  .quickWidth { width: min(42vw,180px); }
+  .toolRail button, .layoutToggle { padding-inline: 2px; }
+  .layoutToggle { flex-direction: column; gap: 0; font-size: 11px; }
+  .viewControls { gap: 0; }
+  .viewControls .save { min-width: 44px; padding: 0; }
+  .viewControls .save span { display: none; }
+  .zoomControl select { padding-left: 4px; width: 60px; }
+  .zoomControl .ico { display: none; }
+  #settingsSheet { inset: auto 0 max(4px,env(safe-area-inset-bottom)); max-height: calc(100dvh - 12px); }
+}
+@media(max-width:400px) {
+  .studioBar:has(#pan:not([hidden])) .toolRail { flex: 1 0 100%; justify-content: center; }
 }
