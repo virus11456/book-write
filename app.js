@@ -1,0 +1,102 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const shapes = {
+ brush:'M15 4l5-2-2 5-7 8-3-3z M9 14c-5-1-3 5-7 6 6 2 10-1 9-5',
+ book:'M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1z M12 6v14',
+ archive:'M3 8h18v12H3z M2 4h20v4H2z M9 12h6',
+ plus:'M12 5v14M5 12h14',paper:'M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h6',
+ expand:'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
+ undo:'M8 5 3 10l5 5 M3 10h10a6 6 0 0 1 6 6v2',redo:'m16 5 5 5-5 5 M21 10H11a6 6 0 0 0-6 6v2',
+ trash:'M3 6h18 M9 6V3h6v3 M6 7l1 14h10l1-14 M10 10v7 M14 10v7',
+ save:'M4 3h13l3 3v15H4z M8 3v6h8V3 M8 21v-8h8v8',chevron:'m9 5 7 7-7 7',
+ layers:'m12 3 10 5-10 5L2 8z M3 12l9 5 9-5 M3 16l9 5 9-5'
+};
+document.querySelectorAll('[data-icon]').forEach(i=>{i.outerHTML='<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="'+shapes[i.dataset.icon]+'"/></svg>'});
+const baseModels = [
+ {id:'chiling',name:'赤靈符式',kind:'符籙',detail:'《遵生八牋》',src:'references/chiling-trace.png',source:'https://wellcomecollection.org/works/j9845nm5'},
+ {id:'biwen',name:'辟瘟符式',kind:'符籙',detail:'《遵生八牋》',src:'references/biwen-trace.png',source:'https://wellcomecollection.org/works/cn9uag9y'},
+ {id:'goujian',name:'越王勾踐劍銘',kind:'鳥篆',detail:'劍銘局部摹圖',src:'references/goujian.svg'},
+ {id:'guihe',name:'龜鶴齊壽',kind:'鳥篆',detail:'花錢拓圖',src:'references/guihe-rubbing.png'},
+ ...additionalModels,
+ {id:'cloud',name:'雲氣紋',kind:'習線',detail:'原創習線圖',src:'assets/cloud.png'},
+ {id:'wing',name:'水波紋',kind:'習線',detail:'原創習線圖',src:'assets/wing.png'}
+];
+const brushes=[['柔毫','M3 15C12 15 18 7 29 5 43 2 49 3 61 1 49 6 45 10 31 12 16 15 12 18 3 15Z'],['硬毫','M3 15C19 14 26 6 41 5L61 2C52 5 46 8 34 10 17 14 13 17 3 15Z'],['細毫','M2 16C21 14 29 6 45 4L62 2C49 5 41 6 31 9S12 17 2 16Z']];
+const inks=[['墨黑','#272820'],['朱砂','#a64431'],['靛青','#475961'],['赭石','#896941']];
+let db, models=baseModels.slice(), works=[], drafts={}, current='chiling', brush=0, color=inks[0][1], strokes=[], past=[], future=[], active=null, pendingImage, tab='studio',filter='全部';
+const canvas=$('ink'),ctx=canvas.getContext('2d'),wet=$('wetInk'),wetCtx=wet.getContext('2d'),scratch=document.createElement('canvas');
+function openDB(){return new Promise((ok,no)=>{const req=indexedDB.open('xuanmo-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)})}
+function read(key){return new Promise((ok,no)=>{const q=db.transaction('studio').objectStore('studio').get(key);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+function put(key,value){return new Promise((ok,no)=>{if(!db){no(new Error('儲存空間無法使用'));return}const tx=db.transaction('studio','readwrite');tx.objectStore('studio').put(value,key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}
+function message(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(message.timer);message.timer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
+function saveDraft(){drafts[current]=strokes;put('draft',{current,drafts,brush,color,width:$('width').value,opacity:$('opacity').value,density:+$('density').value,sensitivity:+$('sensitivity').value,grid:$('grid').getAttribute('aria-checked')==='true'}).then(()=>$('saveStatus').textContent='草稿已儲存').catch(()=>$('saveStatus').textContent='草稿僅暫存於本頁')}
+function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el}
+function getModel(){return models.find(m=>m.id===current)||models[0]}
+function setModel(id){current=id;const m=getModel();strokes=drafts[current]||[];past=strokes.map(stroke=>({stroke}));future=[];$('model').src=$('thumb').src=m.src;$('model').alt=m.name+'描摹範本';$('modelTitle').textContent=$('paperName').textContent=m.name;$('modelDesc').textContent=m.detail;$('paperKind').textContent=(m.lineage||m.kind)+'範本';$('pageLink').hidden=!m.page;$('pageLink').href=m.page||'#';$('inscription').textContent=m.id.startsWith('import-')?'':m.name;redraw();buttons()}
+function buttons(){$('undo').disabled=!past.length;$('clear').disabled=!strokes.length;$('redo').disabled=!future.length}
+function updateSettings(){
+ document.querySelectorAll('.brushes button').forEach((b,i)=>{b.classList.toggle('selected',i===brush);b.setAttribute('aria-pressed',i===brush)});
+ document.querySelectorAll('.swatch').forEach((b,i)=>{b.classList.toggle('selected',color===inks[i][1]);b.setAttribute('aria-pressed',color===inks[i][1])});
+ for(const id of ['width','opacity','density','sensitivity']){const el=$(id);el.style.setProperty('--fill',((el.value-el.min)/(el.max-el.min)*100)+'%');$(id+'Value').value=el.value+(id==='width'?' px':'%')}
+ $('customColor').value=color;document.querySelector('.colorPicker').classList.toggle('selected',!inks.some(ink=>ink[1]===color));
+ $('model').style.opacity=$('opacity').value/100;$('guides').hidden=$('grid').getAttribute('aria-checked')!=='true'
+}
+brushes.forEach(([name,path],i)=>{const b=node('button');b.innerHTML='<svg viewBox="0 0 65 19" aria-hidden="true"><path d="'+path+'"/></svg>';b.append(name);b.onclick=()=>{brush=i;updateSettings();saveDraft()};$('brushes').append(b)});
+inks.forEach(([name,value])=>{const b=node('button','swatch');b.style.setProperty('--c',value);b.title=name;b.setAttribute('aria-label',name);b.onclick=()=>{color=value;updateSettings();saveDraft()};$('colors').append(b)});
+for(const id of ['width','opacity','density','sensitivity']){$(id).oninput=updateSettings;$(id).onchange=saveDraft}
+$('grid').onclick=()=>{$('grid').setAttribute('aria-checked',$('grid').getAttribute('aria-checked')!=='true');updateSettings();saveDraft()};
+$('customColor').oninput=e=>{color=e.target.value;updateSettings()};$('customColor').onchange=saveDraft;
+function navigate(view){if(!['studio','library','works'].includes(view))view='studio';tab=view;
+ for(const v of ['studio','library','works'])$(v).hidden=v!==view;
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.classList.remove('focus');if(view==='library')showModels();if(view==='works')showWorks();if(view==='studio')requestAnimationFrame(resize);if(location.hash!=='#'+view)history.replaceState(null,'','#'+view);window.scrollTo(0,0)}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
+window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));$('choose').onclick=()=>navigate('library');
+$('expand').onclick=()=>{document.body.classList.toggle('focus');const on=document.body.classList.contains('focus');$('expand').setAttribute('aria-label',on?'退出專注書寫':'專注書寫');$('expand').title=$('expand').getAttribute('aria-label');requestAnimationFrame(resize)};
+window.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('focus')});
+function showModels(){const area=$('models');area.replaceChildren();$('filters').replaceChildren();
+ for(const f of ['全部','符籙','上清','靈寶','正一','鳥篆','習線']){const b=node('button',f===filter?'active':'',f);b.onclick=()=>{filter=f;showModels()};$('filters').append(b)}
+ for(const m of models.filter(m=>filter==='全部'||m.kind===filter||m.lineage===filter)){const b=node('button','card'),p=node('span','artPaper'),img=node('img');img.src=m.src;img.alt='';p.append(img);b.append(p,node('strong','',m.name),node('small','',(m.lineage||m.kind)+' · '+m.detail));b.onclick=()=>{setModel(m.id);navigate('studio');saveDraft()};area.append(b)}
+ if(!area.childElementCount){const block=node('div','empty','匯入第一張'+filter+'範本，即可開始描摹。'),b=node('button','secondary','選擇圖片');b.onclick=()=>$('file').click();block.append(b);area.append(block)}
+}
+$('importBtn').onclick=()=>$('file').click();
+function loadImage(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src})}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';const url=URL.createObjectURL(f);
+ try{const im=await loadImage(url),scale=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*scale);c.height=Math.max(1,im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);pendingImage=c.toDataURL('image/png');$('importName').value=f.name.replace(/\.[^.]+$/,'').slice(0,36);$('category').value=filter==='鳥篆'?'鳥篆':'符籙';$('importDialog').showModal()}catch{message('無法讀取圖片，請選擇 PNG 或 JPEG 圖檔。')}finally{URL.revokeObjectURL(url)}};
+$('cancelImport').onclick=()=>$('importDialog').close();
+$('importForm').onsubmit=async e=>{e.preventDefault();const name=$('importName').value.trim();if(!name||!pendingImage)return;const m={id:'import-'+Date.now(),name,kind:$('category').value,detail:'自訂範本',src:pendingImage},btn=e.submitter;btn.disabled=true;try{const all=[...models.filter(m=>m.id.startsWith('import-')),m];await put('imports',all);models.push(m);pendingImage=null;$('importDialog').close();setModel(m.id);navigate('studio');saveDraft();message('範本已加入書案')}catch{message('儲存空間不足或無法使用，匯入失敗。')}finally{btn.disabled=false}};
+function resize(){
+ if(tab!=='studio')return;
+ const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+ const ratio=Math.min(3,window.devicePixelRatio||1);
+ wet.width=canvas.width=Math.round(rect.width*ratio);wet.height=canvas.height=Math.round(rect.height*ratio);
+ redraw();
+}
+function redraw(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ for(const s of strokes)BrushInk.paint(ctx,canvas.width,canvas.height,s,scratch);
+ wetCtx.clearRect(0,0,wet.width,wet.height);
+ if(active)BrushInk.shape(wetCtx,wet.width,wet.height,active.stroke,false);
+}
+function point(e,s){
+ s.points.push(BrushInk.sample(e,s,active,canvas.getBoundingClientRect(),active.sensitivity));
+ BrushInk.segment(wetCtx,wet.width,wet.height,s,s.points.length-1);
+}
+canvas.onpointerdown=e=>{
+ if(active||e.button!==0)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);
+ const s={nib:1,brush,color,width:+$('width').value,density:+$('density').value/100,points:[]};
+ wet.style.opacity=s.density;active={id:e.pointerId,stroke:s,sensitivity:+$('sensitivity').value};
+ point(e,s);
+};
+canvas.onpointermove=e=>{if(active?.id!==e.pointerId)return;e.preventDefault();const events=e.getCoalescedEvents?.();for(const sample of events?.length?events:[e])point(sample,active.stroke)};
+function finish(e){if(active?.id!==e.pointerId)return;const s=active.stroke;wetCtx.clearRect(0,0,wet.width,wet.height);BrushInk.paint(ctx,canvas.width,canvas.height,s,scratch);strokes.push(s);past.push({stroke:s});active=null;future=[];buttons();saveDraft()}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=finish;
+function refreshInk(){redraw();buttons();saveDraft()}
+$('undo').onclick=()=>{const action=past.pop();if(!action)return;if(action.cleared)strokes=action.cleared;else strokes.pop();future.push(action);refreshInk()};
+$('redo').onclick=()=>{const action=future.pop();if(!action)return;if(action.cleared)strokes=[];else strokes.push(action.stroke);past.push(action);refreshInk()};
+$('clear').onclick=()=>$('confirmDialog').showModal();$('cancelClear').onclick=()=>$('confirmDialog').close();
+$('doClear').onclick=()=>{past.push({cleared:strokes});strokes=[];future=[];refreshInk();$('confirmDialog').close()};
+async function snapshot(){const out=document.createElement('canvas');out.width=800;out.height=Math.round(800/.83);const c=out.getContext('2d'),w=out.width,h=out.height;const p=await loadImage('assets/paper.jpg');c.fillStyle=c.createPattern(p,'repeat');c.fillRect(0,0,w,h);c.strokeStyle='#ab8b6c';c.strokeRect(w*.065,h*.055,w*.87,h*.89);for(const s of strokes)BrushInk.paint(c,w,h,s,scratch);return out.toDataURL('image/png')}
+$('save').onclick=async()=>{if(!strokes.length){message('請先在紙上寫一筆，再儲存習作。');return}const btn=$('save');btn.disabled=true;const m=getModel();try{const w={name:m.name,kind:m.kind,src:await snapshot(),date:Date.now()};const next=[w,...works];await put('works',next);works=next;message('已儲存至「我的習作」')}catch{message('習作無法儲存，請確認瀏覽器儲存空間。')}finally{btn.disabled=false}};
+function showWorks(){const a=$('savedWorks');a.replaceChildren();if(!works.length){const empty=node('div','empty','這裡會收藏你的臨摹習作。');const b=node('button','secondary','返回書案');b.onclick=()=>navigate('studio');empty.append(b);a.append(empty);return}for(const w of works){const card=node('article','card'),p=node('div','artPaper'),img=node('img'),link=node('a','','下載 PNG');img.src=w.src;img.alt=w.name+'習作';p.append(img);link.href=w.src;link.download=w.name+'-習作.png';card.append(p,node('strong','',w.name),node('small','',new Date(w.date).toLocaleString('zh-TW')),link);a.append(card)}}
+async function init(){try{db=await openDB();const [imports,saved,d]=await Promise.all([read('imports'),read('works'),read('draft')]);models.push(...imports||[]);works=saved||[];if(d){drafts=d.drafts;brush=d.brush;color=d.color;$('width').value=d.width;$('opacity').value=d.opacity;$('density').value=d.density??100;$('sensitivity').value=d.sensitivity??50;$('grid').setAttribute('aria-checked',d.grid);current=models.some(m=>m.id===d.current)?d.current:'chiling';$('saveStatus').textContent='草稿已儲存'}}catch{$('saveStatus').textContent='草稿僅暫存於本頁'}setModel(current);updateSettings();navigate(location.hash.slice(1));new ResizeObserver(resize).observe($('paper'))}
+init();
