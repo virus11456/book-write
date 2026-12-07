@@ -1,6 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const shapes = {
+ zoom:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
+ hand:'M7 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2 7-6 7-3 0-4-1-6-4l-4-5c-1-2 1-3 2-2l2 2z',
  brush:'M15 4l5-2-2 5-7 8-3-3z M9 14c-5-1-3 5-7 6 6 2 10-1 9-5',
  book:'M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1z M12 6v14',
  archive:'M3 8h18v12H3z M2 4h20v4H2z M9 12h6',
@@ -33,6 +35,7 @@ function currentPaper(){return paperStock.find(p=>p.id===(paperChoices[draftKey(
 function applyPaper(){
  const paper=currentPaper();
  $('paper').dataset.stock=paper.id;
+ document.querySelector('[data-panel=paperSettings]').title='紙面 · '+paper.name;
  $('paper').style.setProperty('--stock-image','url("'+paper.image+'")');
  $('paper').style.setProperty('--frame-color',paper.frame);
  for(const button of $('papers').children)button.setAttribute('aria-pressed',button.dataset.stock===paper.id);
@@ -93,7 +96,7 @@ $('pickGlyph').onclick=()=>{
    button.append(image,node('span','',glyph.name));
    if(glyph.position){button.title=glyph.position;button.setAttribute('aria-label',glyph.name+'，'+glyph.position)}
    button.setAttribute('aria-pressed',index===glyphIndex);
-   button.onclick=()=>{$('glyphDialog').close();selectGlyph(index)};
+   button.onclick=()=>{$('glyphDialog').close();$('settingsSheet').close();selectGlyph(index)};
    tiles.append(button);
  }
  $('glyphDialog').showModal();
@@ -104,6 +107,9 @@ function updateSettings(){
  document.querySelectorAll('.brushes button').forEach((b,i)=>{b.classList.toggle('selected',i===brush);b.setAttribute('aria-pressed',i===brush)});
  document.querySelectorAll('.swatch').forEach((b,i)=>{b.classList.toggle('selected',color===inks[i][1]);b.setAttribute('aria-pressed',color===inks[i][1])});
  for(const id of ['width','opacity','density','sensitivity']){const el=$(id);el.style.setProperty('--fill',((el.value-el.min)/(el.max-el.min)*100)+'%');$(id+'Value').value=el.value+(id==='width'?' px':'%')}
+ const brushTool=document.querySelector('[data-panel=brushSettings]');
+ brushTool.style.setProperty('--ink-preview',color);
+ brushTool.title=brushes[brush][0]+' · '+$('width').value+' px';
  $('customColor').value=color;document.querySelector('.colorPicker').classList.toggle('selected',!inks.some(ink=>ink[1]===color));
  $('model').style.opacity=$('opacity').value/100;$('guides').hidden=$('grid').getAttribute('aria-checked')!=='true'
 }
@@ -113,12 +119,40 @@ for(const id of ['width','opacity','density','sensitivity']){$(id).oninput=updat
 $('grid').onclick=()=>{$('grid').setAttribute('aria-checked',$('grid').getAttribute('aria-checked')!=='true');updateSettings();saveDraft()};
 $('customColor').oninput=e=>{color=e.target.value;updateSettings()};$('customColor').onchange=saveDraft;
 function navigate(view){if(!['studio','library','works'].includes(view))view='studio';tab=view;
+ if($('settingsSheet').open)$('settingsSheet').close();
+ document.body.classList.toggle('studio-view',view==='studio');
+ setFocus(false);
+ (view==='studio'?$('modelSettings'):document.querySelector('main')).append(document.querySelector('.offlineBar'));
  for(const v of ['studio','library','works'])$(v).hidden=v!==view;
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.classList.remove('focus');if(view==='library')showModels();if(view==='works')showWorks();if(view==='studio')requestAnimationFrame(resize);if(location.hash!=='#'+view)history.replaceState(null,'','#'+view);window.scrollTo(0,0)}
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view==='library')showModels();if(view==='works')showWorks();if(view==='studio')requestAnimationFrame(resize);if(location.hash!=='#'+view)history.replaceState(null,'','#'+view);window.scrollTo(0,0)}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
 window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));$('choose').onclick=()=>navigate('library');
-$('expand').onclick=()=>{document.body.classList.toggle('focus');const on=document.body.classList.contains('focus');$('expand').setAttribute('aria-label',on?'退出專注書寫':'專注書寫');$('expand').title=$('expand').getAttribute('aria-label');requestAnimationFrame(resize)};
-window.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('focus')});
+const settingsSheet=$('settingsSheet');
+for(const button of document.querySelectorAll('[data-panel]')){
+ button.onclick=()=>{
+   const panel=$(button.dataset.panel);
+   for(const item of settingsSheet.querySelectorAll('.panel'))item.hidden=item!==panel;
+   $('sheetHeading').textContent=panel.querySelector('h2').textContent;
+   settingsSheet.showModal();
+ };
+}
+$('closeSheet').onclick=()=>settingsSheet.close();
+settingsSheet.addEventListener('click',e=>{
+ if(e.target!==settingsSheet)return;
+ const r=settingsSheet.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)settingsSheet.close();
+});
+function setFocus(on){
+ document.body.classList.toggle('focus',on);
+ const button=$('expand');
+ button.setAttribute('aria-pressed',String(on));
+ button.title=on?'退出專注書寫':'專注書寫';
+ button.setAttribute('aria-label',button.title);
+}
+$('expand').onclick=()=>setFocus(!document.body.classList.contains('focus'));
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!document.querySelector('dialog[open]'))setFocus(false);
+});
 function showModels(){const area=$('models');area.replaceChildren();$('filters').replaceChildren();
  for(const f of ['全部','符籙','上清','靈寶','正一','鳥篆','習線']){const b=node('button',f===filter?'active':'',f);b.onclick=()=>{filter=f;showModels()};$('filters').append(b)}
  for(const m of models.filter(m=>filter==='全部'||m.kind===filter||m.lineage===filter)){const b=node('button','card'),p=node('span','artPaper'),img=node('img');img.src=m.src;img.alt='';p.append(img);b.append(p,node('strong','',m.name),node('small','',(m.lineage||m.kind)+' · '+m.detail));b.onclick=()=>{setModel(m.id);navigate('studio');saveDraft()};area.append(b)}
@@ -130,10 +164,52 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.val
  try{const im=await loadImage(url),scale=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*scale);c.height=Math.max(1,im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);pendingImage=c.toDataURL('image/png');$('importName').value=f.name.replace(/\.[^.]+$/,'').slice(0,36);$('category').value=filter==='鳥篆'?'鳥篆':'符籙';$('importDialog').showModal()}catch{message('無法讀取圖片，請選擇 PNG 或 JPEG 圖檔。')}finally{URL.revokeObjectURL(url)}};
 $('cancelImport').onclick=()=>$('importDialog').close();
 $('importForm').onsubmit=async e=>{e.preventDefault();const name=$('importName').value.trim();if(!name||!pendingImage)return;const m={id:'import-'+Date.now(),name,kind:$('category').value,detail:'自訂範本',src:pendingImage},btn=e.submitter;btn.disabled=true;try{const all=[...models.filter(m=>m.id.startsWith('import-')),m];await put('imports',all);models.push(m);pendingImage=null;$('importDialog').close();setModel(m.id);navigate('studio');saveDraft();message('範本已加入書案')}catch{message('儲存空間不足或無法使用，匯入失敗。')}finally{btn.disabled=false}};
+const mat=$('mat');
+let panDrag=null;
+function setPan(on){
+ mat.classList.toggle('panning',on);
+ $('pan').setAttribute('aria-pressed',String(on));
+ $('pan').title=on?'結束移紙，恢復書寫':'移紙';
+ $('pan').setAttribute('aria-label',$('pan').title);
+}
+function sizePaper(){
+ if(tab!=='studio'||!mat.clientWidth||!mat.clientHeight)return;
+ const zoom=Number($('zoomLevel').value), space=16;
+ const height=Math.min(mat.clientHeight-space,(mat.clientWidth-space)/.83)*zoom;
+ $('paper').style.width=(height*.83)+'px';
+ $('paper').style.height=height+'px';
+}
+$('zoomLevel').onchange=()=>{
+ const before=$('paper').getBoundingClientRect(), area=mat.getBoundingClientRect();
+ const centerX=area.left+mat.clientWidth/2,centerY=area.top+mat.clientHeight/2;
+ const fx=(centerX-before.left)/before.width,fy=(centerY-before.top)/before.height;
+ sizePaper();
+ const after=$('paper').getBoundingClientRect();
+ mat.scrollLeft+=after.left+after.width*fx-centerX;
+ mat.scrollTop+=after.top+after.height*fy-centerY;
+ $('pan').hidden=$('zoomLevel').value==='1';
+ if($('pan').hidden)setPan(false);
+};
+$('pan').onclick=()=>setPan(!mat.classList.contains('panning'));
+mat.addEventListener('pointerdown',e=>{
+ if(!mat.classList.contains('panning'))return;
+ e.preventDefault();e.stopPropagation();
+ if(panDrag||e.button!==0)return;
+ mat.setPointerCapture(e.pointerId);
+ panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:mat.scrollLeft,top:mat.scrollTop};
+},true);
+mat.addEventListener('pointermove',e=>{
+ if(panDrag?.id!==e.pointerId)return;
+ mat.scrollLeft=panDrag.left+panDrag.x-e.clientX;
+ mat.scrollTop=panDrag.top+panDrag.y-e.clientY;
+});
+mat.addEventListener('lostpointercapture',e=>{if(e.pointerId===panDrag?.id)panDrag=null});
+new ResizeObserver(sizePaper).observe(mat);
 function resize(){
  if(tab!=='studio')return;
  const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
- const ratio=Math.min(3,window.devicePixelRatio||1);
+ const pixelBudget=4*1024*1024;
+ const ratio=Math.min(3,window.devicePixelRatio||1,4096/Math.max(rect.width,rect.height),Math.sqrt(pixelBudget/(rect.width*rect.height)));
  wet.width=canvas.width=Math.round(rect.width*ratio);wet.height=canvas.height=Math.round(rect.height*ratio);
  redraw();
 }

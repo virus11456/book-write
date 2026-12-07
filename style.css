@@ -10,3 +10,157 @@
 .paper[data-stock=couplet][data-stencil=true] #model{mix-blend-mode:normal;filter:brightness(0) saturate(100%) invert(88%) sepia(40%) saturate(460%) hue-rotate(338deg)}
 @media(min-width:721px){.desk .board{align-self:start}.desk .surface{height:clamp(360px,calc(100dvh - 325px),680px);min-height:0;flex:none}.focus .desk .surface{height:auto;flex:1}}
 #glyphNote{display:block;color:var(--muted);line-height:1.65;font-size:11px;margin-top:7px}#glyphNote:empty{display:none}
+
+/* The sheet and the tools occupy separate regions. The viewport determines the
+   paper's physical size; its proportions stay identical to the saved artwork. */
+.studio-view {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 290px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.studio-view main, #studio, .writing-room, .writing-mat { min-height: 0; min-width: 0; }
+.studio-view main { width: 100%; max-width: none; margin: 0; padding: 0; }
+.studio-view header { padding-top: env(safe-area-inset-top); }
+.studio-view .head-inner { height: 58px; width: 100%; gap: 32px; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+.studio-view .brand img { width: 32px; height: 32px; }
+.studio-view nav { gap: 12px; }
+#studio, .writing-room { height: 100%; }
+.writing-room {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "tools mat" "bar bar";
+}
+.writing-mat {
+  grid-area: mat;
+  display: flex;
+  align-items: flex-start;
+  overflow: auto;
+  padding: 8px;
+  overscroll-behavior: contain;
+  background-color: #30352e;
+  background-image: radial-gradient(#92978428 .8px, transparent .9px), radial-gradient(ellipse at center, #70765e2b, transparent 76%);
+  background-size: 8px 8px, 100% 100%;
+  scrollbar-width: thin;
+  scrollbar-color: #757b67 #30352e;
+}
+.writing-mat .paper {
+  flex: none; margin: auto;
+  width: auto; height: auto; max-width: none; max-height: none;
+  box-shadow: 0 2px 12px #0a0c093b, inset 0 0 27px #9d774322;
+}
+.writing-mat.panning, .writing-mat.panning #ink { cursor: grab; touch-action: none; }
+.writing-mat.panning:active, .writing-mat.panning:active #ink { cursor: grabbing; }
+.toolRail {
+  grid-area: tools; display: flex; flex-direction: column; align-items: center;
+  overflow-y: auto; gap: 6px; width: calc(76px + env(safe-area-inset-left));
+  padding: 16px 8px 8px max(8px, env(safe-area-inset-left)); background: #20241f;
+  border-right: 1px solid #44483e;
+}
+.toolRail button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none;
+  gap: 3px; min-width: 48px; min-height: 52px; border-radius: 7px; font-size: 12px; color: #d4d5c7;
+}
+.toolRail button[data-panel] .ico { color: #dfb59c; }
+.toolRail button .ico { width: 20px; height: 20px; }
+.toolRail button:enabled:hover, .barButton:hover { background-color: #353a32; }
+button:enabled:active { opacity: .8; }
+.railDivider { width: 28px; height: 1px; flex: none; margin: 7px auto; background: #4a4f43; }
+.studioBar {
+  grid-area: bar; display: flex; align-items: center; gap: 16px; min-width: 0;
+  min-height: 56px; padding: 5px max(16px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-top: 1px solid #4a4c41; background: #20231e;
+}
+.sheetInfo { min-width: 0; display: flex; align-items: center; gap: 10px; }
+.sheetInfo strong { font: 500 17px/1.4 var(--serif); letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheetInfo .smallTag { flex: none; }
+.studioBar .status { padding: 0; flex-shrink: 0; }
+.viewControls { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.viewControls .save, .barButton, .zoomControl { min-height: 44px; }
+.barButton { min-width: 44px; border-radius: 6px; color: #d8d9cb; }
+.barButton[aria-pressed=true] { color: #f1c3a5; background: #493a30; box-shadow: inset 0 0 0 1px #b57e62; }
+.zoomControl { position: relative; display: inline-flex; align-items: center; color: #d0d2c4; }
+.zoomControl .ico { pointer-events: none; width: 15px; position: absolute; left: 7px; }
+.zoomControl select { padding: 0 4px 0 28px; height: 44px; margin: 0; font-size: 13px; border: 0; background: transparent; cursor: pointer; }
+.zoomControl option { background: var(--panel); }
+.studio-view.focus { grid-template-rows: minmax(0, 1fr); }
+.studio-view.focus header, .studio-view.focus .toolRail { display: none; }
+.studio-view.focus .writing-room { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "mat" "bar"; }
+.studio-view.focus main { padding-top: env(safe-area-inset-top); }
+#settingsSheet {
+  position: fixed; inset: 72px auto auto max(82px, calc(env(safe-area-inset-left) + 82px));
+  width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 96px);
+  padding: 0; margin: 0; overflow-y: auto; border: 1px solid #5a5d50; border-radius: 12px; background: #232720;
+  box-shadow: 0 10px 48px #080b0860;
+}
+#settingsSheet::backdrop { background: #10130e52; }
+.sheetTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #232720; z-index: 1; }
+.sheetTop h2 { margin: 0; font: 500 20px var(--serif); letter-spacing: .07em; }
+.sheetTop button, #settingsSheet .paperChoice, #pickGlyph, #settingsSheet .glyphNav button, #settingsSheet .glyphNav select { min-height: 44px; }
+#settingsSheet .panel { border: 0; border-radius: 0; padding: 16px; }
+#settingsSheet .panelTitle { display: none; }
+#settingsSheet .offlineBar { align-items: flex-start; flex-wrap: wrap; margin-top: 12px; padding-bottom: 0; }
+#settingsSheet .offlineBar details { max-width: none; }
+#settingsSheet .offlineBar summary, #settingsSheet .pageLink { min-height: 44px; align-content: center; }
+#settingsSheet input[type=range] { height: 44px; margin: 0; background-size: 100% 4px; background-position: center; background-repeat: no-repeat; }
+#settingsSheet .extraSetting, #settingsSheet .inkRow, #settingsSheet .gridRow { margin-top: 6px; }
+#settingsSheet .brushes { margin-bottom: 12px; }
+#settingsSheet .inkRow { gap: 2px; }
+#settingsSheet #colors { gap: 0; }
+#settingsSheet .swatch { width: 44px; height: 44px; background: radial-gradient(circle, var(--c) 0 8px, #7c8073 9px, transparent 10px); border: 0; outline: 0; }
+#settingsSheet .swatch::before { inset: 9px; border: 1px solid transparent; border-radius: 100%; }
+#settingsSheet .swatch.selected::before { border-color: #e2b198; }
+#settingsSheet .swatch:focus-visible { outline: 2px solid var(--red); }
+#settingsSheet .colorPicker { width: 44px; height: 44px; background: none; border: 0; outline-offset: -4px; }
+#settingsSheet .colorPicker::before { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: conic-gradient(#cb7776,#d4b77a,#90ac7e,#7896a7,#9986a6,#cb7776); }
+#settingsSheet .switch { position: relative; margin: 12px 4px; }
+#settingsSheet .switch::after { content: ""; position: absolute; inset: -13px -6px; }
+@media(max-width:720px), (orientation:portrait) {
+  .writing-room { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto auto; grid-template-areas: "mat" "tools" "bar"; }
+  .toolRail { flex-direction: row; justify-content: center; width: auto; gap: 8px; overflow-x: auto; padding: 3px 8px; border: 0; border-top: 1px solid #43483d; }
+  .toolRail button { flex-direction: row; gap: 7px; min-height: 44px; }
+  .railDivider { width: 1px; height: 22px; margin: 0 4px; }
+  #settingsSheet { inset: auto 0 max(8px,env(safe-area-inset-bottom)); margin: 0 auto; max-height: calc(100dvh - 20px); width: min(440px,calc(100vw - 16px)); }
+}
+@media(max-width:720px) {
+  .studio-view .head-inner { flex-wrap: nowrap; height: 52px; padding-block: 0; padding-inline: 8px; gap: 8px; justify-content: space-between; }
+  .studio-view .brand { gap: 4px; }
+  .studio-view .brand img { width: 26px; height: 26px; }
+  .studio-view .brand span { font-size: 18px; }
+  .studio-view .head-inner nav { order: 0; flex-basis: auto; gap: 4px; margin: 0; height: 100%; }
+  .studio-view nav .ico { display: none; }
+  .studio-view nav button { font-size: 13px; padding: 0 4px; }
+  .studio-view .import { min-width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent; }
+  .studio-view .import span { display: none; }
+  .toolRail { gap: 4px; }
+  .toolRail button { flex-direction: column; gap: 0; min-width: 44px; font-size: 11px; }
+  .toolRail button .ico { width: 17px; height: 17px; }
+  .studioBar { gap: 4px; padding-inline: max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)); }
+  .studioBar .smallTag, .studioBar .status { display: none; }
+  .sheetInfo strong { font-size: 15px; }
+  .viewControls { gap: 3px; }
+  .viewControls .save { padding-inline: 9px; }
+  .viewControls .save .ico { display: none; }
+}
+@media(orientation:landscape) and (max-height:550px) {
+  .toolRail { gap: 2px; padding-block: 4px; width: 56px; }
+  .toolRail button { min-height: 44px; min-width: 44px; }
+  .toolRail button span { display: none; }
+  .railDivider { margin-block: 3px; }
+  #settingsSheet { inset: 4px auto auto 60px; max-height: calc(100dvh - 8px); }
+}
+.toolRail [data-panel=brushSettings] { position: relative; }
+.toolRail [data-panel=brushSettings]::after {
+  content: ""; position: absolute; top: 8px; left: calc(50% + 4px); width: 8px; height: 8px;
+  border: 1px solid #c8c7b8; border-radius: 50%; background: var(--ink-preview,#272820);
+  pointer-events: none;
+}
+@media(orientation:portrait) and (min-width:721px) {
+  .toolRail [data-panel=brushSettings]::after { top: 13px; left: 18px; }
+}
+#settingsSheet .fieldLabel, #settingsSheet .rangeTitle label, #settingsSheet .colorPicker { margin: 0; }
+@media (min-width:721px) and (orientation:landscape) {
+  .toolRail button[data-panel]:focus-visible { outline-offset: 0; }
+}
