@@ -15,24 +15,90 @@ document.querySelectorAll('[data-icon]').forEach(i=>{i.outerHTML='<svg class="ic
 const baseModels = [
  {id:'chiling',name:'赤靈符式',kind:'符籙',detail:'《遵生八牋》',src:'references/chiling-trace.png',source:'https://wellcomecollection.org/works/j9845nm5'},
  {id:'biwen',name:'辟瘟符式',kind:'符籙',detail:'《遵生八牋》',src:'references/biwen-trace.png',source:'https://wellcomecollection.org/works/cn9uag9y'},
- {id:'goujian',name:'越王勾踐劍銘',kind:'鳥篆',detail:'劍銘局部摹圖',src:'references/goujian.svg'},
- {id:'guihe',name:'龜鶴齊壽',kind:'鳥篆',detail:'花錢拓圖',src:'references/guihe-rubbing.png'},
  ...additionalModels,
  {id:'cloud',name:'雲氣紋',kind:'習線',detail:'原創習線圖',src:'assets/cloud.png'},
  {id:'wing',name:'水波紋',kind:'習線',detail:'原創習線圖',src:'assets/wing.png'}
 ];
 const brushes=[['柔毫','M3 15C12 15 18 7 29 5 43 2 49 3 61 1 49 6 45 10 31 12 16 15 12 18 3 15Z'],['硬毫','M3 15C19 14 26 6 41 5L61 2C52 5 46 8 34 10 17 14 13 17 3 15Z'],['細毫','M2 16C21 14 29 6 45 4L62 2C49 5 41 6 31 9S12 17 2 16Z']];
 const inks=[['墨黑','#272820'],['朱砂','#a64431'],['靛青','#475961'],['赭石','#896941']];
+const paperStock = [
+ {id:'antique',name:'仿古宣',image:'assets/paper.jpg',frame:'#ab8b6c'},
+ {id:'xuan',name:'白宣紙',image:'assets/xuan.jpg',frame:'#b9a893'},
+ {id:'couplet',name:'春聯紅紙',image:'assets/couplet.jpg',frame:'#daac71'},
+ {id:'talisman',name:'黃色符紙',image:'assets/talisman.jpg',frame:'#b18d48'}
+];
+let paperChoices={}, glyphIndex=-1;
+function draftKey(){return glyphIndex<0?current:current+':glyph:'+glyphIndex}
+function currentPaper(){return paperStock.find(p=>p.id===(paperChoices[draftKey()]||paperChoices[current]))||paperStock[0]}
+function applyPaper(){
+ const paper=currentPaper();
+ $('paper').dataset.stock=paper.id;
+ $('paper').style.setProperty('--stock-image','url("'+paper.image+'")');
+ $('paper').style.setProperty('--frame-color',paper.frame);
+ for(const button of $('papers').children)button.setAttribute('aria-pressed',button.dataset.stock===paper.id);
+}
+for(const paper of paperStock){
+ const button=node('button','paperChoice',paper.name), sample=node('span','paperSample');
+ button.dataset.stock=paper.id;sample.style.backgroundImage='url("'+paper.image+'")';button.prepend(sample);
+ button.onclick=()=>{paperChoices[draftKey()]=paper.id;applyPaper();saveDraft()};
+ $('papers').append(button);
+}
 let db, models=baseModels.slice(), works=[], drafts={}, current='chiling', brush=0, color=inks[0][1], strokes=[], past=[], future=[], active=null, pendingImage, tab='studio',filter='全部';
 const canvas=$('ink'),ctx=canvas.getContext('2d'),wet=$('wetInk'),wetCtx=wet.getContext('2d'),scratch=document.createElement('canvas');
 function openDB(){return new Promise((ok,no)=>{const req=indexedDB.open('xuanmo-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)})}
 function read(key){return new Promise((ok,no)=>{const q=db.transaction('studio').objectStore('studio').get(key);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
 function put(key,value){return new Promise((ok,no)=>{if(!db){no(new Error('儲存空間無法使用'));return}const tx=db.transaction('studio','readwrite');tx.objectStore('studio').put(value,key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}
 function message(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(message.timer);message.timer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
-function saveDraft(){drafts[current]=strokes;put('draft',{current,drafts,brush,color,width:$('width').value,opacity:$('opacity').value,density:+$('density').value,sensitivity:+$('sensitivity').value,grid:$('grid').getAttribute('aria-checked')==='true'}).then(()=>$('saveStatus').textContent='草稿已儲存').catch(()=>$('saveStatus').textContent='草稿僅暫存於本頁')}
+function saveDraft(){drafts[draftKey()]=strokes;put('draft',{current,glyphIndex,paperChoices,drafts,brush,color,width:$('width').value,opacity:$('opacity').value,density:+$('density').value,sensitivity:+$('sensitivity').value,grid:$('grid').getAttribute('aria-checked')==='true'}).then(()=>$('saveStatus').textContent='草稿已儲存').catch(()=>$('saveStatus').textContent='草稿僅暫存於本頁')}
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el}
 function getModel(){return models.find(m=>m.id===current)||models[0]}
-function setModel(id){current=id;const m=getModel();strokes=drafts[current]||[];past=strokes.map(stroke=>({stroke}));future=[];$('model').src=$('thumb').src=m.src;$('model').alt=m.name+'描摹範本';$('modelTitle').textContent=$('paperName').textContent=m.name;$('modelDesc').textContent=m.detail;$('paperKind').textContent=(m.lineage||m.kind)+'範本';$('pageLink').hidden=!m.page;$('pageLink').href=m.page||'#';$('inscription').textContent=m.id.startsWith('import-')?'':m.name;redraw();buttons()}
+function setModel(id,index=-1){
+ current=id;
+ const model=getModel(), glyphs=model.glyphs||[];
+ glyphIndex=Number.isInteger(index)&&index>=0&&index<glyphs.length?index:-1;
+ const glyph=glyphs[glyphIndex],src=glyph?.src||model.src;
+ strokes=drafts[draftKey()]||[];past=strokes.map(stroke=>({stroke}));future=[];
+ $('model').src=$('thumb').src=src;
+ $('paper').dataset.stencil=Boolean(src.startsWith('references/glyphs/')||src.startsWith('references/dao')||src.endsWith('-trace.png'));
+ $('model').alt=(glyph?.name||model.name)+'描摹範本';
+ $('modelTitle').textContent=model.name;
+ $('paperName').textContent=glyph?model.name+' · '+glyph.name:model.name;
+ $('modelDesc').textContent=model.detail;
+ $('paperKind').textContent=(model.lineage||model.kind)+'範本';
+ const page=model.page||(glyphs.length?model.src:'');
+ $('pageLink').hidden=!page;$('pageLink').href=page||'#';
+ $('collectionLink').hidden=!model.source;$('collectionLink').href=model.source||'#';
+ $('inscription').textContent=model.id.startsWith('import-')?'':glyph?.name||model.name;
+ $('glyphControls').hidden=!glyphs.length;
+ $('glyphNote').textContent=[glyph?.position,model.glyphNote].filter(Boolean).join('。');
+ if(glyphs.length){
+   const select=$('glyphSelect');
+   select.replaceChildren(new Option('整件臨摹','-1'),...glyphs.map((item,i)=>new Option((i+1)+' / '+glyphs.length+'　'+item.name,String(i))));
+   select.value=String(glyphIndex);
+   $('prevGlyph').disabled=glyphIndex===-1;$('nextGlyph').disabled=glyphIndex===glyphs.length-1;
+ }
+ applyPaper();redraw();buttons();
+}
+function selectGlyph(index){setModel(current,index);saveDraft()}
+$('glyphSelect').onchange=e=>selectGlyph(Number(e.target.value));
+$('prevGlyph').onclick=()=>selectGlyph(glyphIndex-1);
+$('nextGlyph').onclick=()=>selectGlyph(glyphIndex+1);
+$('pickGlyph').onclick=()=>{
+ const model=getModel();
+ $('glyphDialogTitle').textContent=model.name+' · 選擇單字';
+ const tiles=$('glyphTiles');tiles.replaceChildren();
+ for(const [index,glyph] of model.glyphs.entries()){
+   const button=node('button','glyphTile'),image=node('img');
+   image.src=glyph.src;image.alt='';image.loading='lazy';
+   button.append(image,node('span','',glyph.name));
+   if(glyph.position){button.title=glyph.position;button.setAttribute('aria-label',glyph.name+'，'+glyph.position)}
+   button.setAttribute('aria-pressed',index===glyphIndex);
+   button.onclick=()=>{$('glyphDialog').close();selectGlyph(index)};
+   tiles.append(button);
+ }
+ $('glyphDialog').showModal();
+};
+$('closeGlyph').onclick=()=>$('glyphDialog').close();
 function buttons(){$('undo').disabled=!past.length;$('clear').disabled=!strokes.length;$('redo').disabled=!future.length}
 function updateSettings(){
  document.querySelectorAll('.brushes button').forEach((b,i)=>{b.classList.toggle('selected',i===brush);b.setAttribute('aria-pressed',i===brush)});
@@ -95,8 +161,8 @@ $('undo').onclick=()=>{const action=past.pop();if(!action)return;if(action.clear
 $('redo').onclick=()=>{const action=future.pop();if(!action)return;if(action.cleared)strokes=[];else strokes.push(action.stroke);past.push(action);refreshInk()};
 $('clear').onclick=()=>$('confirmDialog').showModal();$('cancelClear').onclick=()=>$('confirmDialog').close();
 $('doClear').onclick=()=>{past.push({cleared:strokes});strokes=[];future=[];refreshInk();$('confirmDialog').close()};
-async function snapshot(){const out=document.createElement('canvas');out.width=800;out.height=Math.round(800/.83);const c=out.getContext('2d'),w=out.width,h=out.height;const p=await loadImage('assets/paper.jpg');c.fillStyle=c.createPattern(p,'repeat');c.fillRect(0,0,w,h);c.strokeStyle='#ab8b6c';c.strokeRect(w*.065,h*.055,w*.87,h*.89);for(const s of strokes)BrushInk.paint(c,w,h,s,scratch);return out.toDataURL('image/png')}
-$('save').onclick=async()=>{if(!strokes.length){message('請先在紙上寫一筆，再儲存習作。');return}const btn=$('save');btn.disabled=true;const m=getModel();try{const w={name:m.name,kind:m.kind,src:await snapshot(),date:Date.now()};const next=[w,...works];await put('works',next);works=next;message('已儲存至「我的習作」')}catch{message('習作無法儲存，請確認瀏覽器儲存空間。')}finally{btn.disabled=false}};
+async function snapshot(paper,inkStrokes){const out=document.createElement('canvas');out.width=800;out.height=Math.round(800/.83);const c=out.getContext('2d'),w=out.width,h=out.height;const p=await loadImage(paper.image);const tile=w*.82;for(let y=0;y<h;y+=tile)for(let x=0;x<w;x+=tile)c.drawImage(p,x,y,tile,tile);c.strokeStyle=paper.frame;c.strokeRect(w*.065,h*.055,w*.87,h*.89);for(const s of inkStrokes)BrushInk.paint(c,w,h,s,scratch);return out.toDataURL('image/png')}
+$('save').onclick=async()=>{if(!strokes.length){message('請先在紙上寫一筆，再儲存習作。');return}const btn=$('save');btn.disabled=true;const m=getModel();try{const w={name:$('paperName').textContent,kind:m.kind,src:await snapshot(currentPaper(),strokes.slice()),date:Date.now()};const next=[w,...works];await put('works',next);works=next;message('已儲存至「我的習作」')}catch{message('習作無法儲存，請確認瀏覽器儲存空間。')}finally{btn.disabled=false}};
 function showWorks(){const a=$('savedWorks');a.replaceChildren();if(!works.length){const empty=node('div','empty','這裡會收藏你的臨摹習作。');const b=node('button','secondary','返回書案');b.onclick=()=>navigate('studio');empty.append(b);a.append(empty);return}for(const w of works){const card=node('article','card'),p=node('div','artPaper'),img=node('img'),link=node('a','','下載 PNG');img.src=w.src;img.alt=w.name+'習作';p.append(img);link.href=w.src;link.download=w.name+'-習作.png';card.append(p,node('strong','',w.name),node('small','',new Date(w.date).toLocaleString('zh-TW')),link);a.append(card)}}
-async function init(){try{db=await openDB();const [imports,saved,d]=await Promise.all([read('imports'),read('works'),read('draft')]);models.push(...imports||[]);works=saved||[];if(d){drafts=d.drafts;brush=d.brush;color=d.color;$('width').value=d.width;$('opacity').value=d.opacity;$('density').value=d.density??100;$('sensitivity').value=d.sensitivity??50;$('grid').setAttribute('aria-checked',d.grid);current=models.some(m=>m.id===d.current)?d.current:'chiling';$('saveStatus').textContent='草稿已儲存'}}catch{$('saveStatus').textContent='草稿僅暫存於本頁'}setModel(current);updateSettings();navigate(location.hash.slice(1));new ResizeObserver(resize).observe($('paper'))}
+async function init(){try{db=await openDB();const [imports,saved,d]=await Promise.all([read('imports'),read('works'),read('draft')]);models.push(...imports||[]);works=saved||[];if(d){drafts=d.drafts;paperChoices=d.paperChoices||{};glyphIndex=d.glyphIndex??-1;brush=d.brush;color=d.color;$('width').value=d.width;$('opacity').value=d.opacity;$('density').value=d.density??100;$('sensitivity').value=d.sensitivity??50;$('grid').setAttribute('aria-checked',d.grid);current=models.some(m=>m.id===d.current)?d.current:'chiling';$('saveStatus').textContent='草稿已儲存'}}catch{$('saveStatus').textContent='草稿僅暫存於本頁'}setModel(current,glyphIndex);updateSettings();navigate(location.hash.slice(1));new ResizeObserver(resize).observe($('paper'))}
 init();
