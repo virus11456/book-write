@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const shapes = {
+ eraser:'m3 14 10-11a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-9 10H9l-6-5a2 2 0 0 1 0-2z M7 10l9 8 M11 21h10',
  pair:'M5 2h14v20H5z M5 12h14',
  zoom:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
  hand:'M7 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2 7-6 7-3 0-4-1-6-4l-4-5c-1-2 1-3 2-2l2 2z',
@@ -71,6 +72,7 @@ function saveDraft(){drafts[draftKey()]=strokes;put('draft',{current,glyphIndex,
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el}
 function getModel(){return models.find(m=>m.id===current)||models[0]}
 function setModel(id,index=-1){
+ setEraser(false);
  current=id;
  const model=getModel(), glyphs=model.glyphs||[];
  glyphIndex=Number.isInteger(index)&&index>=0&&index<glyphs.length?index:-1;
@@ -144,27 +146,27 @@ function updateSettings(){
  $('customColor').value=color;document.querySelector('.colorPicker').classList.toggle('selected',!inks.some(ink=>ink[1]===color));
  $('model').style.opacity=$('opacity').value/100;$('guides').hidden=$('grid').getAttribute('aria-checked')!=='true'
 }
-brushes.forEach(([name,path],i)=>{const b=node('button');b.innerHTML='<svg viewBox="0 0 65 19" aria-hidden="true"><path d="'+path+'"/></svg>';b.append(name);b.onclick=()=>{brush=i;updateSettings();saveDraft()};$('brushes').append(b)});
-inks.forEach(([name,value])=>{const b=node('button','swatch');b.style.setProperty('--c',value);b.title=name;b.setAttribute('aria-label',name);b.onclick=()=>{color=value;updateSettings();saveDraft()};$('colors').append(b)});
+brushes.forEach(([name,path],i)=>{const b=node('button');b.innerHTML='<svg viewBox="0 0 65 19" aria-hidden="true"><path d="'+path+'"/></svg>';b.append(name);b.onclick=()=>{setEraser(false);brush=i;updateSettings();saveDraft()};$('brushes').append(b)});
+inks.forEach(([name,value])=>{const b=node('button','swatch');b.style.setProperty('--c',value);b.title=name;b.setAttribute('aria-label',name);b.onclick=()=>{setEraser(false);color=value;updateSettings();saveDraft()};$('colors').append(b)});
 for(const [name,value] of inks.slice(0,2)){
  const button=node('button','quickSwatch');
  button.dataset.ink=value;button.style.setProperty('--c',value);
  button.title=name;button.setAttribute('aria-label',name);
- button.onclick=()=>{color=value;updateSettings();saveDraft()};
+ button.onclick=()=>{setEraser(false);color=value;updateSettings();saveDraft()};
  $('quickColors').append(button);
 }
 $('quickWidth').oninput=()=>{$('width').value=$('quickWidth').value;updateSettings()};
 $('quickWidth').onchange=saveDraft;
 for(const id of ['width','opacity','density','sensitivity']){$(id).oninput=updateSettings;$(id).onchange=saveDraft}
 $('grid').onclick=()=>{$('grid').setAttribute('aria-checked',$('grid').getAttribute('aria-checked')!=='true');updateSettings();saveDraft()};
-$('customColor').oninput=e=>{color=e.target.value;updateSettings()};$('customColor').onchange=saveDraft;
+$('customColor').oninput=e=>{setEraser(false);color=e.target.value;updateSettings()};$('customColor').onchange=saveDraft;
 function navigate(view){if(!['studio','library','works'].includes(view))view='studio';tab=view;
  if($('settingsSheet').open)$('settingsSheet').close();
  document.body.classList.toggle('studio-view',view==='studio');
  setFocus(false);
  (view==='studio'?$('modelSettings'):document.querySelector('main')).append(document.querySelector('.offlineBar'));
  for(const v of ['studio','library','works'])$(v).hidden=v!==view;
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view==='library')showModels();if(view==='works')showWorks();if(view==='studio')requestAnimationFrame(resize);if(location.hash!=='#'+view)history.replaceState(null,'','#'+view);window.scrollTo(0,0)}
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view==='library')showModels();if(view==='works')showWorks();if(view==='studio')requestAnimationFrame(()=>{sizePaper();resize()});if(location.hash!=='#'+view)history.replaceState(null,'','#'+view);window.scrollTo(0,0)}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
 window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));$('choose').onclick=()=>navigate('library');
 const settingsSheet=$('settingsSheet');
@@ -206,7 +208,21 @@ $('cancelImport').onclick=()=>$('importDialog').close();
 $('importForm').onsubmit=async e=>{e.preventDefault();const name=$('importName').value.trim();if(!name||!pendingImage)return;const m={id:'import-'+Date.now(),name,kind:$('category').value,detail:'自訂範本',src:pendingImage},btn=e.submitter;btn.disabled=true;try{const all=[...models.filter(m=>m.id.startsWith('import-')),m];await put('imports',all);models.push(m);pendingImage=null;$('importDialog').close();setModel(m.id);navigate('studio');saveDraft();message('範本已加入書案')}catch{message('儲存空間不足或無法使用，匯入失敗。')}finally{btn.disabled=false}};
 const mat=$('mat');
 let panDrag=null;
+function setEraser(on){
+ const button=$('eraser');
+ button.setAttribute('aria-pressed',String(on));
+ button.title=on?'返回毛筆':'橡皮擦（點一下擦除整筆）';
+ canvas.classList.toggle('erasing',on);
+}
+$('eraser').onclick=()=>{
+ if(active)finish({pointerId:active.id});
+ const on=$('eraser').getAttribute('aria-pressed')!=='true';
+ if(on)setPan(false);
+ setEraser(on);
+ if(on)message('點一下要擦掉的筆畫');
+};
 function setPan(on){
+ if(on)setEraser(false);
  mat.classList.toggle('panning',on);
  $('pan').setAttribute('aria-pressed',String(on));
  $('pan').title=on?'結束移紙，恢復書寫':'移紙';
@@ -265,7 +281,18 @@ function point(e,s){
  BrushInk.segment(wetCtx,wet.width,wet.height,s,s.points.length-1);
 }
 canvas.onpointerdown=e=>{
- if(active||e.button!==0)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);
+ if(active||e.button!==0||!e.isPrimary)return;
+ e.preventDefault();
+ if(canvas.classList.contains('erasing')){
+   const r=canvas.getBoundingClientRect();
+   const index=BrushInk.strokeAt(strokes,r.width,r.height,e.clientX-r.left,e.clientY-r.top);
+   if(index>=0){
+     const [stroke]=strokes.splice(index,1);
+     past.push({stroke,index});future=[];refreshInk();
+   }
+   return;
+ }
+ canvas.setPointerCapture(e.pointerId);
  const s={nib:1,brush,color,width:+$('width').value,density:+$('density').value/100,points:[]};
  wet.style.opacity=s.density;active={id:e.pointerId,stroke:s,sensitivity:+$('sensitivity').value};
  point(e,s);
@@ -274,8 +301,20 @@ canvas.onpointermove=e=>{if(active?.id!==e.pointerId)return;e.preventDefault();c
 function finish(e){if(active?.id!==e.pointerId)return;const s=active.stroke;wetCtx.clearRect(0,0,wet.width,wet.height);BrushInk.paint(ctx,canvas.width,canvas.height,s,scratch);strokes.push(s);past.push({stroke:s});active=null;future=[];buttons();saveDraft()}
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=finish;
 function refreshInk(){redraw();buttons();saveDraft()}
-$('undo').onclick=()=>{const action=past.pop();if(!action)return;if(action.cleared)strokes=action.cleared;else strokes.pop();future.push(action);refreshInk()};
-$('redo').onclick=()=>{const action=future.pop();if(!action)return;if(action.cleared)strokes=[];else strokes.push(action.stroke);past.push(action);refreshInk()};
+$('undo').onclick=()=>{
+ const action=past.pop();if(!action)return;
+ if(action.cleared)strokes=action.cleared;
+ else if(action.index!==undefined)strokes.splice(action.index,0,action.stroke);
+ else strokes.pop();
+ future.push(action);refreshInk();
+};
+$('redo').onclick=()=>{
+ const action=future.pop();if(!action)return;
+ if(action.cleared)strokes=[];
+ else if(action.index!==undefined)strokes.splice(action.index,1);
+ else strokes.push(action.stroke);
+ past.push(action);refreshInk();
+};
 $('clear').onclick=()=>{$('settingsSheet').close();$('confirmDialog').showModal()};$('cancelClear').onclick=()=>$('confirmDialog').close();
 $('doClear').onclick=()=>{past.push({cleared:strokes});strokes=[];future=[];refreshInk();$('confirmDialog').close()};
 async function snapshot(paper,inkStrokes,isPair,showGuides){

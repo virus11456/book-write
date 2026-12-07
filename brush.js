@@ -70,5 +70,39 @@ const BrushInk = (() => {
     const tmp=layer.getContext('2d');tmp.clearRect(0,0,w,h);
     shape(tmp,w,h,s);composite(c,layer,s);
   }
-  return {sample,segment,shape,composite,paint};
+  // Test only the small area under the nib, using the same marks as the visible ink.
+  const hitCanvas=document.createElement('canvas');
+  const hitRadius=4;
+  hitCanvas.width=hitCanvas.height=hitRadius*2+1;
+  const hit=hitCanvas.getContext('2d',{willReadFrequently:true});
+  function strokeAt(strokes,w,h,x,y){
+    let nearest=-1,best=hitRadius*hitRadius+1;
+    for(let index=strokes.length-1;index>=0;index--){
+      const s=strokes[index];
+      const reach=hitRadius+2+s.width*w/380*1.6;
+      let tested=false;
+      for(let i=0;i<s.points.length;i++){
+        const a=s.points[Math.max(0,i-1)],b=s.points[i];
+        if(x<Math.min(a[0],b[0])*w-reach || x>Math.max(a[0],b[0])*w+reach ||
+           y<Math.min(a[1],b[1])*h-reach || y>Math.max(a[1],b[1])*h+reach)continue;
+        if(!tested){
+          hit.resetTransform();hit.clearRect(0,0,hitCanvas.width,hitCanvas.height);
+          hit.translate(hitRadius+.5-x,hitRadius+.5-y);tested=true;
+        }
+        segment(hit,w,h,s,i,true);
+      }
+      if(!tested)continue;
+      const pixels=hit.getImageData(0,0,hitCanvas.width,hitCanvas.height).data;
+      for(let i=3;i<pixels.length;i+=4){
+        if(!pixels[i])continue;
+        const pixel=(i-3)/4;
+        const dx=pixel%hitCanvas.width-hitRadius,dy=Math.floor(pixel/hitCanvas.width)-hitRadius;
+        const distance=dx*dx+dy*dy;
+        if(distance===0)return index;
+        if(distance<best){best=distance;nearest=index}
+      }
+    }
+    return nearest;
+  }
+  return {sample,segment,shape,composite,paint,strokeAt};
 })();

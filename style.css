@@ -159,7 +159,7 @@ body:not(.studio-view) .head-inner .import { margin-left: auto; }
   .toolRail .ico { width: 17px; height: 17px; }
   .viewControls { gap: 2px; }
 }
-@media(max-width:780px) {
+@media(max-width:880px) {
   .head-inner .sheetInfo { display: none; }
   .studioBar { gap: 0; padding-inline: max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right)); }
   .viewControls .save { min-width: 44px; padding-inline: 0; }
@@ -167,10 +167,10 @@ body:not(.studio-view) .head-inner .import { margin-left: auto; }
   .studio-view .head-inner { gap: 6px; }
   .studio-view .head-inner .import { margin-left: auto; }
 }
-@media(max-width:715px) {
+@media(max-width:755px) {
   .studioBar { flex-wrap: wrap; justify-content: center; }
   .inkControls { width: 100%; justify-content: center; border-bottom: 1px solid #3e4239; }
-  .quickWidth { width: min(42vw,180px); }
+  .quickWidth { width: clamp(68px, calc(100vw - 250px),180px); }
   .toolRail button, .layoutToggle { padding-inline: 2px; }
   .layoutToggle { flex-direction: column; gap: 0; font-size: 11px; }
   .viewControls { gap: 0; }
@@ -183,3 +183,5 @@ body:not(.studio-view) .head-inner .import { margin-left: auto; }
 @media(max-width:400px) {
   .studioBar:has(#pan:not([hidden])) .toolRail { flex: 1 0 100%; justify-content: center; }
 }
+
+#ink.erasing { cursor: crosshair; }
