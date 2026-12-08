@@ -202,6 +202,7 @@ function setFocus(on){
  button.setAttribute('aria-pressed',String(on));
  button.title=on?'退出專注書寫':'專注書寫';
  button.setAttribute('aria-label',button.title);
+ sizePaper();
 }
 $('expand').onclick=()=>setFocus(!document.body.classList.contains('focus'));
 window.addEventListener('keydown',e=>{
@@ -274,7 +275,7 @@ function sizePaper(){
    matWidth=mat.clientWidth;matHeight=mat.clientHeight;
    mat.style.setProperty('--travel-x',Math.max(0,matWidth/2-24)+'px');
    mat.style.setProperty('--travel-y',Math.max(0,matHeight/2-24)+'px');
-   if(pencilOnly)resetPaperPosition();
+   if(pencilOnly){resetPaperPosition();anchorFingerPan()}
  }
 }
 $('zoomLevel').onchange=()=>{
