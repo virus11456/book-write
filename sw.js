@@ -1,7 +1,7 @@
 'use strict';
 // Each release installs a complete matching set of pages, templates and attribution before activation.
 const prefix = 'xuanmo-static-';
-const release = prefix + '760ac94278ba';
+const release = prefix + '71a9401a2c8f';
 const files = [
   "app.js",
   "assets/cloud.png",

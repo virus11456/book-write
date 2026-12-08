@@ -46,6 +46,13 @@
   scrollbar-width: thin;
   scrollbar-color: #757b67 #30352e;
 }
+.paperTravel { display: contents; }
+.writing-mat.pencilOnly { touch-action: none; scrollbar-width: none; }
+.writing-mat.pencilOnly::-webkit-scrollbar { display: none; }
+.pencilOnly .paperTravel {
+  display: grid; flex: none; margin: auto; padding: var(--travel-y) var(--travel-x);
+}
+#pencilHint { margin: 0 0 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .writing-mat .paper {
   flex: none; margin: auto;
   width: auto; height: auto; max-width: none; max-height: none;

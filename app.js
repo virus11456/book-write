@@ -63,12 +63,14 @@ for(const paper of paperStock){
  $('papers').append(button);
 }
 let db, models=baseModels.slice(), works=[], drafts={}, current='chiling', brush=0, color=inks[0][1], strokes=[], past=[], future=[], active=null, pendingImage, tab='studio',filter='全部';
+// iPadOS can identify as macOS when Safari requests the desktop site.
+let pencilOnly=/iPad/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
 const canvas=$('ink'),ctx=canvas.getContext('2d'),wet=$('wetInk'),wetCtx=wet.getContext('2d'),scratch=document.createElement('canvas');
 function openDB(){return new Promise((ok,no)=>{const req=indexedDB.open('xuanmo-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)})}
 function read(key){return new Promise((ok,no)=>{const q=db.transaction('studio').objectStore('studio').get(key);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
 function put(key,value){return new Promise((ok,no)=>{if(!db){no(new Error('儲存空間無法使用'));return}const tx=db.transaction('studio','readwrite');tx.objectStore('studio').put(value,key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}
 function message(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(message.timer);message.timer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
-function saveDraft(){drafts[draftKey()]=strokes;put('draft',{current,glyphIndex,paired,showReference:$('showReference').getAttribute('aria-checked')==='true',paperChoices,drafts,brush,color,width:$('width').value,opacity:$('opacity').value,density:+$('density').value,sensitivity:+$('sensitivity').value,grid:$('grid').getAttribute('aria-checked')==='true'}).then(()=>$('saveStatus').textContent='草稿已儲存').catch(()=>$('saveStatus').textContent='草稿僅暫存於本頁')}
+function saveDraft(){drafts[draftKey()]=strokes;put('draft',{current,glyphIndex,paired,pencilOnly,showReference:$('showReference').getAttribute('aria-checked')==='true',paperChoices,drafts,brush,color,width:$('width').value,opacity:$('opacity').value,density:+$('density').value,sensitivity:+$('sensitivity').value,grid:$('grid').getAttribute('aria-checked')==='true'}).then(()=>$('saveStatus').textContent='草稿已儲存').catch(()=>$('saveStatus').textContent='草稿僅暫存於本頁')}
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el}
 function getModel(){return models.find(m=>m.id===current)||models[0]}
 function setModel(id,index=-1){
@@ -104,7 +106,7 @@ $('pair').onclick=()=>{
  drafts[draftKey()]=strokes;
  paired=!paired;
  setModel(current,glyphIndex);
- sizePaper();mat.scrollTop=0;mat.scrollLeft=0;
+ sizePaper();resetPaperPosition();
  saveDraft();
 };
 $('showReference').onclick=()=>{
@@ -218,6 +220,28 @@ $('cancelImport').onclick=()=>$('importDialog').close();
 $('importForm').onsubmit=async e=>{e.preventDefault();const name=$('importName').value.trim();if(!name||!pendingImage)return;const m={id:'import-'+Date.now(),name,kind:$('category').value,detail:'自訂範本',src:pendingImage},btn=e.submitter;btn.disabled=true;try{const all=[...models.filter(m=>m.id.startsWith('import-')),m];await put('imports',all);models.push(m);pendingImage=null;$('importDialog').close();setModel(m.id);navigate('studio');saveDraft();message('範本已加入書案')}catch{message('儲存空間不足或無法使用，匯入失敗。')}finally{btn.disabled=false}};
 const mat=$('mat');
 let panDrag=null;
+const fingers=new Map();
+let fingerPan=null;
+function resetPaperPosition(){
+ if(pencilOnly){
+   mat.scrollLeft=(mat.scrollWidth-mat.clientWidth)/2;
+   mat.scrollTop=(mat.scrollHeight-mat.clientHeight)/2;
+ }else{
+   mat.scrollLeft=0;mat.scrollTop=0;
+ }
+}
+function applyInputMode(){
+ fingers.clear();fingerPan=null;panDrag=null;
+ setPan(false);
+ mat.classList.toggle('pencilOnly',pencilOnly);
+ $('pencilOnly').setAttribute('aria-checked',String(pencilOnly));
+ $('pan').hidden=pencilOnly||$('zoomLevel').value==='1';
+ sizePaper();resetPaperPosition();
+}
+$('pencilOnly').onclick=()=>{
+ if(active)finish({pointerId:active.id});
+ pencilOnly=!pencilOnly;applyInputMode();saveDraft();
+};
 function setEraser(on){
  const button=$('eraser');
  button.setAttribute('aria-pressed',String(on));
@@ -238,6 +262,7 @@ function setPan(on){
  $('pan').title=on?'結束移紙，恢復書寫':'移紙';
  $('pan').setAttribute('aria-label',$('pan').title);
 }
+let matWidth=0,matHeight=0;
 function sizePaper(){
  if(tab!=='studio'||!mat.clientWidth||!mat.clientHeight)return;
  const zoom=Number($('zoomLevel').value), space=16;
@@ -245,6 +270,12 @@ function sizePaper(){
  const height=Math.min(mat.clientHeight-space,(mat.clientWidth-space)/ratio)*zoom;
  $('paper').style.width=(height*ratio)+'px';
  $('paper').style.height=height+'px';
+ if(matWidth!==mat.clientWidth||matHeight!==mat.clientHeight){
+   matWidth=mat.clientWidth;matHeight=mat.clientHeight;
+   mat.style.setProperty('--travel-x',Math.max(0,matWidth/2-24)+'px');
+   mat.style.setProperty('--travel-y',Math.max(0,matHeight/2-24)+'px');
+   if(pencilOnly)resetPaperPosition();
+ }
 }
 $('zoomLevel').onchange=()=>{
  const before=$('paper').getBoundingClientRect(), area=mat.getBoundingClientRect();
@@ -254,11 +285,34 @@ $('zoomLevel').onchange=()=>{
  const after=$('paper').getBoundingClientRect();
  mat.scrollLeft+=after.left+after.width*fx-centerX;
  mat.scrollTop+=after.top+after.height*fy-centerY;
- $('pan').hidden=$('zoomLevel').value==='1';
+ $('pan').hidden=pencilOnly||$('zoomLevel').value==='1';
  if($('pan').hidden)setPan(false);
 };
 $('pan').onclick=()=>setPan(!mat.classList.contains('panning'));
+function anchorFingerPan(){
+ fingerPan=null;
+ if(fingers.size!==2)return;
+ const [a,b]=fingers.values();
+ fingerPan={x:(a.x+b.x)/2,y:(a.y+b.y)/2,left:mat.scrollLeft,top:mat.scrollTop};
+}
+function releaseFinger(e){
+ if(fingers.delete(e.pointerId))anchorFingerPan();
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])mat.addEventListener(type,releaseFinger);
 mat.addEventListener('pointerdown',e=>{
+ if(pencilOnly){
+   if(e.pointerType==='pen'){
+     // Contacts already resting on the paper must lift before they can start a new pan.
+     fingers.clear();fingerPan=null;
+     return;
+   }
+   e.preventDefault();e.stopPropagation();
+   if(e.pointerType==='touch'&&!active){
+     mat.setPointerCapture(e.pointerId);
+     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});anchorFingerPan();
+   }
+   return;
+ }
  if(!mat.classList.contains('panning'))return;
  e.preventDefault();e.stopPropagation();
  if(panDrag||e.button!==0)return;
@@ -266,6 +320,15 @@ mat.addEventListener('pointerdown',e=>{
  panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:mat.scrollLeft,top:mat.scrollTop};
 },true);
 mat.addEventListener('pointermove',e=>{
+ if(fingers.has(e.pointerId)){
+   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(fingerPan){
+     const [a,b]=fingers.values();
+     mat.scrollLeft=fingerPan.left+fingerPan.x-(a.x+b.x)/2;
+     mat.scrollTop=fingerPan.top+fingerPan.y-(a.y+b.y)/2;
+   }
+   return;
+ }
  if(panDrag?.id!==e.pointerId)return;
  mat.scrollLeft=panDrag.left+panDrag.x-e.clientX;
  mat.scrollTop=panDrag.top+panDrag.y-e.clientY;
@@ -354,5 +417,5 @@ async function snapshot(paper,inkStrokes,isPair,showGuides){
 }
 $('save').onclick=async()=>{if(!strokes.length){message('請先在紙上寫一筆，再儲存習作。');return}const btn=$('save');btn.disabled=true;const m=getModel();try{const w={name:$('paperName').textContent+(paired?' · 雙格':''),kind:m.kind,src:await snapshot(currentPaper(),strokes.slice(),paired,!$('guides').hidden),date:Date.now()};const next=[w,...works];await put('works',next);works=next;message('已儲存至「我的習作」')}catch{message('習作無法儲存，請確認瀏覽器儲存空間。')}finally{btn.disabled=false}};
 function showWorks(){const a=$('savedWorks');a.replaceChildren();if(!works.length){const empty=node('div','empty','這裡會收藏你的臨摹習作。');const b=node('button','secondary','返回書案');b.onclick=()=>navigate('studio');empty.append(b);a.append(empty);return}for(const w of works){const card=node('article','card'),p=node('div','artPaper'),img=node('img'),link=node('a','','下載 PNG');img.src=w.src;img.alt=w.name+'習作';p.append(img);link.href=w.src;link.download=w.name+'-習作.png';card.append(p,node('strong','',w.name),node('small','',new Date(w.date).toLocaleString('zh-TW')),link);a.append(card)}}
-async function init(){try{db=await openDB();const [imports,saved,d]=await Promise.all([read('imports'),read('works'),read('draft')]);models.push(...imports||[]);works=saved||[];if(d){paired=d.paired===true;$('showReference').setAttribute('aria-checked',d.showReference!==false);drafts=d.drafts||{};paperChoices=d.paperChoices||{};glyphIndex=d.glyphIndex??-1;brush=d.brush;color=d.color;$('width').value=d.width;$('opacity').value=d.opacity;$('density').value=d.density??100;$('sensitivity').value=d.sensitivity??50;$('grid').setAttribute('aria-checked',d.grid);current=models.some(m=>m.id===d.current)?d.current:'chiling';$('saveStatus').textContent='草稿已儲存'}}catch{$('saveStatus').textContent='草稿僅暫存於本頁'}setModel(current,glyphIndex);updateSettings();navigate(location.hash.slice(1));new ResizeObserver(resize).observe($('paper'))}
+async function init(){try{db=await openDB();const [imports,saved,d]=await Promise.all([read('imports'),read('works'),read('draft')]);models.push(...imports||[]);works=saved||[];if(d){pencilOnly=d.pencilOnly??pencilOnly;paired=d.paired===true;$('showReference').setAttribute('aria-checked',d.showReference!==false);drafts=d.drafts||{};paperChoices=d.paperChoices||{};glyphIndex=d.glyphIndex??-1;brush=d.brush;color=d.color;$('width').value=d.width;$('opacity').value=d.opacity;$('density').value=d.density??100;$('sensitivity').value=d.sensitivity??50;$('grid').setAttribute('aria-checked',d.grid);current=models.some(m=>m.id===d.current)?d.current:'chiling';$('saveStatus').textContent='草稿已儲存'}}catch{$('saveStatus').textContent='草稿僅暫存於本頁'}applyInputMode();setModel(current,glyphIndex);updateSettings();navigate(location.hash.slice(1));new ResizeObserver(resize).observe($('paper'))}
 init();
