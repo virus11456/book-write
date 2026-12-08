@@ -59,6 +59,8 @@
   padding: 4px max(12px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 .toolRail, .inkControls, #quickColors { display: flex; align-items: center; }
+.inkControls { flex: 0 1 auto; min-width: 0; }
+.toolRail, #quickColors { flex: none; }
 .studioBar button { touch-action: manipulation; }
 .toolRail button, .layoutToggle {
   display: flex; align-items: center; justify-content: center; gap: 5px;
@@ -70,10 +72,10 @@
   content: ""; position: absolute; inset: 12px; border-radius: 50%; background: var(--c); border: 1px solid #949789;
 }
 .quickSwatch[aria-pressed="true"]::after { inset: 8px; border-color: #e1c4a7; background: transparent; }
-.quickWidth { position: relative; display: flex; align-items: center; width: clamp(78px,12vw,156px); min-height: 44px; margin: 0 8px; }
-.quickWidth span { position: absolute; top: 0; font-size: 11px; color: #d9d9cd; pointer-events: none; }
-.quickWidth output { font-variant-numeric: tabular-nums; margin-left: 3px; }
-.quickWidth input[type=range] { height: 44px; margin: 0; background-size: 100% 3px; background-repeat: no-repeat; background-position: center 65%; padding-top: 12px; }
+.quickRange { position: relative; display: flex; align-items: center; width: clamp(70px,10vw,144px); min-width: 0; min-height: 44px; margin: 0 4px; }
+.quickRange span { position: absolute; top: 0; font-size: 11px; color: #d9d9cd; pointer-events: none; }
+.quickRange output { font-variant-numeric: tabular-nums; margin-left: 3px; }
+.quickRange input[type=range] { min-width: 0; height: 44px; margin: 0; background-size: 100% 3px; background-repeat: no-repeat; background-position: center 65%; padding-top: 12px; }
 .inkControls .barButton { width: 44px; }
 .head-inner .sheetInfo { margin-left: auto; }
 .head-inner:has(.sheetInfo) .import { margin-left: 0; }
@@ -170,7 +172,7 @@ body:not(.studio-view) .head-inner .import { margin-left: auto; }
 @media(max-width:755px) {
   .studioBar { flex-wrap: wrap; justify-content: center; }
   .inkControls { width: 100%; justify-content: center; border-bottom: 1px solid #3e4239; }
-  .quickWidth { width: clamp(68px, calc(100vw - 250px),180px); }
+  .quickRange { width: min(19vw,140px); }
   .toolRail button, .layoutToggle { padding-inline: 2px; }
   .layoutToggle { flex-direction: column; gap: 0; font-size: 11px; }
   .viewControls { gap: 0; }
@@ -179,6 +181,11 @@ body:not(.studio-view) .head-inner .import { margin-left: auto; }
   .zoomControl select { padding-left: 4px; width: 60px; }
   .zoomControl .ico { display: none; }
   #settingsSheet { inset: auto 0 max(4px,env(safe-area-inset-bottom)); max-height: calc(100dvh - 12px); }
+}
+@media(max-width:355px) {
+  .quickRange { margin-inline: 1px; }
+  .quickRange span { font-size: 10px; white-space: nowrap; }
+  .quickRange output { margin-left: 0; }
 }
 @media(max-width:400px) {
   .studioBar:has(#pan:not([hidden])) .toolRail { flex: 1 0 100%; justify-content: center; }

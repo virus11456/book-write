@@ -133,12 +133,20 @@ $('pickGlyph').onclick=()=>{
 };
 $('closeGlyph').onclick=()=>$('glyphDialog').close();
 function buttons(){$('undo').disabled=!past.length;$('clear').disabled=!strokes.length;$('redo').disabled=!future.length}
+const toolbarRanges=[
+ {slider:$('quickWidth'),setting:$('width'),output:$('quickValue'),unit:''},
+ {slider:$('quickDensity'),setting:$('density'),output:$('quickDensityValue'),unit:'%'}
+];
 function updateSettings(){
  document.querySelectorAll('.brushes button').forEach((b,i)=>{b.classList.toggle('selected',i===brush);b.setAttribute('aria-pressed',i===brush)});
  document.querySelectorAll('#colors .swatch').forEach((b,i)=>{b.classList.toggle('selected',color===inks[i][1]);b.setAttribute('aria-pressed',color===inks[i][1])});
  for(const id of ['width','opacity','density','sensitivity']){const el=$(id);el.style.setProperty('--fill',((el.value-el.min)/(el.max-el.min)*100)+'%');$(id+'Value').value=el.value+(id==='width'?' px':'%')}
- $('quickWidth').value=$('quickValue').value=$('width').value;
- $('quickWidth').style.setProperty('--fill',$('width').style.getPropertyValue('--fill'));
+ for(const {slider,setting,output,unit} of toolbarRanges){
+   slider.value=setting.value;
+   output.value=setting.value+unit;
+   slider.setAttribute('aria-valuetext',setting.value+(unit||' px'));
+   slider.style.setProperty('--fill',setting.style.getPropertyValue('--fill'));
+ }
  for(const button of $('quickColors').children)button.setAttribute('aria-pressed',button.dataset.ink===color);
  const brushTool=document.querySelector('[data-panel=brushSettings]');
  brushTool.style.setProperty('--ink-preview',color);
@@ -155,8 +163,10 @@ for(const [name,value] of inks.slice(0,2)){
  button.onclick=()=>{setEraser(false);color=value;updateSettings();saveDraft()};
  $('quickColors').append(button);
 }
-$('quickWidth').oninput=()=>{$('width').value=$('quickWidth').value;updateSettings()};
-$('quickWidth').onchange=saveDraft;
+for(const {slider,setting} of toolbarRanges){
+ slider.oninput=()=>{setting.value=slider.value;updateSettings()};
+ slider.onchange=saveDraft;
+}
 for(const id of ['width','opacity','density','sensitivity']){$(id).oninput=updateSettings;$(id).onchange=saveDraft}
 $('grid').onclick=()=>{$('grid').setAttribute('aria-checked',$('grid').getAttribute('aria-checked')!=='true');updateSettings();saveDraft()};
 $('customColor').oninput=e=>{setEraser(false);color=e.target.value;updateSettings()};$('customColor').onchange=saveDraft;
