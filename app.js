@@ -17,8 +17,8 @@ const shapes = {
 };
 document.querySelectorAll('[data-icon]').forEach(i=>{i.outerHTML='<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="'+shapes[i.dataset.icon]+'"/></svg>'});
 const baseModels = [
- {id:'chiling',name:'赤靈符式',kind:'符籙',detail:'《遵生八牋》',src:'references/chiling-trace.png',source:'https://wellcomecollection.org/works/j9845nm5'},
- {id:'biwen',name:'辟瘟符式',kind:'符籙',detail:'《遵生八牋》',src:'references/biwen-trace.png',source:'https://wellcomecollection.org/works/cn9uag9y'},
+ {id:'chiling',name:'赤靈符式',kind:'符籙',detail:'《遵生八牋》',src:'references/chiling-trace.png',page:'references/red-symbol-1810.jpg',region:[0.425, 0.30556, 0.32333, 0.59722],source:'https://wellcomecollection.org/works/j9845nm5'},
+ {id:'biwen',name:'辟瘟符式',kind:'符籙',detail:'《遵生八牋》',src:'references/biwen-trace.png',page:'references/biywen-1810.jpg',region:[0.4425, 0.36944, 0.2775, 0.56722],source:'https://wellcomecollection.org/works/cn9uag9y'},
  ...additionalModels,
  {id:'cloud',name:'雲氣紋',kind:'習線',detail:'原創習線圖',src:'assets/cloud.png'},
  {id:'wing',name:'水波紋',kind:'習線',detail:'原創習線圖',src:'assets/wing.png'}
@@ -74,6 +74,8 @@ function saveDraft(){drafts[draftKey()]=strokes;put('draft',{current,glyphIndex,
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el}
 function getModel(){return models.find(m=>m.id===current)||models[0]}
 function setModel(id,index=-1){
+ if(active)finish({pointerId:active.id});
+ stopComparison();
  setEraser(false);
  current=id;
  const model=getModel(), glyphs=model.glyphs||[];
@@ -99,6 +101,7 @@ function setModel(id,index=-1){
    select.value=String(glyphIndex);
    $('prevGlyph').disabled=glyphIndex===-1;$('nextGlyph').disabled=glyphIndex===glyphs.length-1;
  }
+ updatePracticeTools(model,glyph);
  applyPaper();redraw();buttons();
 }
 $('pair').onclick=()=>{
@@ -172,7 +175,7 @@ for(const {slider,setting} of toolbarRanges){
 for(const id of ['width','opacity','density','sensitivity']){$(id).oninput=updateSettings;$(id).onchange=saveDraft}
 $('grid').onclick=()=>{$('grid').setAttribute('aria-checked',$('grid').getAttribute('aria-checked')!=='true');updateSettings();saveDraft()};
 $('customColor').oninput=e=>{setEraser(false);color=e.target.value;updateSettings()};$('customColor').onchange=saveDraft;
-function navigate(view){if(!['studio','library','works'].includes(view))view='studio';tab=view;
+function navigate(view){stopComparison();if(!['studio','library','works'].includes(view))view='studio';tab=view;
  if($('settingsSheet').open)$('settingsSheet').close();
  document.body.classList.toggle('studio-view',view==='studio');
  setFocus(false);
@@ -419,4 +422,5 @@ async function snapshot(paper,inkStrokes,isPair,showGuides){
 $('save').onclick=async()=>{if(!strokes.length){message('請先在紙上寫一筆，再儲存習作。');return}const btn=$('save');btn.disabled=true;const m=getModel();try{const w={name:$('paperName').textContent+(paired?' · 雙格':''),kind:m.kind,src:await snapshot(currentPaper(),strokes.slice(),paired,!$('guides').hidden),date:Date.now()};const next=[w,...works];await put('works',next);works=next;message('已儲存至「我的習作」')}catch{message('習作無法儲存，請確認瀏覽器儲存空間。')}finally{btn.disabled=false}};
 function showWorks(){const a=$('savedWorks');a.replaceChildren();if(!works.length){const empty=node('div','empty','這裡會收藏你的臨摹習作。');const b=node('button','secondary','返回書案');b.onclick=()=>navigate('studio');empty.append(b);a.append(empty);return}for(const w of works){const card=node('article','card'),p=node('div','artPaper'),img=node('img'),link=node('a','','下載 PNG');img.src=w.src;img.alt=w.name+'習作';p.append(img);link.href=w.src;link.download=w.name+'-習作.png';card.append(p,node('strong','',w.name),node('small','',new Date(w.date).toLocaleString('zh-TW')),link);a.append(card)}}
 async function init(){try{db=await openDB();const [imports,saved,d]=await Promise.all([read('imports'),read('works'),read('draft')]);models.push(...imports||[]);works=saved||[];if(d){pencilOnly=d.pencilOnly??pencilOnly;paired=d.paired===true;$('showReference').setAttribute('aria-checked',d.showReference!==false);drafts=d.drafts||{};paperChoices=d.paperChoices||{};glyphIndex=d.glyphIndex??-1;brush=d.brush;color=d.color;$('width').value=d.width;$('opacity').value=d.opacity;$('density').value=d.density??100;$('sensitivity').value=d.sensitivity??50;$('grid').setAttribute('aria-checked',d.grid);current=models.some(m=>m.id===d.current)?d.current:'chiling';$('saveStatus').textContent='草稿已儲存'}}catch{$('saveStatus').textContent='草稿僅暫存於本頁'}applyInputMode();setModel(current,glyphIndex);updateSettings();navigate(location.hash.slice(1));new ResizeObserver(resize).observe($('paper'))}
+initPracticeTools();
 init();
